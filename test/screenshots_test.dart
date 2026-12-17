@@ -67,9 +67,9 @@ void main() {
     await snap('02-home');
   });
 
-  testWidgets('03 add purchase and round-up', (t) async {
+  testWidgets('03 log payment and round-up', (t) async {
     await show(t, await freshStore(t), const HomeShell());
-    await t.tap(find.text('Add purchase'));
+    await t.tap(find.text('Log payment'));
     await t.pumpAndSettle();
     await snap('03-add-purchase');
     await t.tap(find.text('Pay \$4.60'));

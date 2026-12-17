@@ -1,13 +1,14 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../models.dart';
 import '../money.dart';
 import '../store.dart';
 import '../theme.dart';
-import '../widgets/jar.dart';
+import '../widgets/motion.dart';
+import '../widgets/parts.dart';
 
-/// Opens the "Add a purchase" sheet. In a real app this would come from the
-/// user's card; in the demo you type it in and watch the round-up happen.
+/// Opens the "Log a payment" sheet. In a real app this would come from the card feed.
 Future<void> showAddPurchase(BuildContext context) {
   return showModalBottomSheet(context: context, isScrollControlled: true, useSafeArea: true, builder: (_) => const _AddPurchaseSheet());
 }
@@ -20,43 +21,51 @@ class _AddPurchaseSheet extends StatefulWidget {
 }
 
 class _AddPurchaseSheetState extends State<_AddPurchaseSheet> {
-  final _merchant = TextEditingController(text: presets.first.merchant);
-  final _amount = TextEditingController(text: '4.60');
-  Category _category = presets.first.category;
-  Purchase? _saved;
-  double _fillBefore = 0;
+  Preset _preset = presets.first;
+  late final _amount = TextEditingController(text: (presets.first.amountCents / 100).toStringAsFixed(2));
+  late final _merchant = TextEditingController(text: presets.first.merchant);
+
+  // Filled in once the payment is logged, to show the success state.
+  Purchase? _done;
+  int _before = 0;
 
   @override
   void dispose() {
-    _merchant.dispose();
     _amount.dispose();
+    _merchant.dispose();
     super.dispose();
   }
 
   void _pick(Preset p) {
+    HapticFeedback.selectionClick();
     setState(() {
-      _merchant.text = p.merchant;
+      _preset = p;
       _amount.text = (p.amountCents / 100).toStringAsFixed(2);
-      _category = p.category;
+      _merchant.text = p.merchant;
     });
   }
 
-  void _pay() {
-    final cents = parseAmount(_amount.text);
-    if (cents == null) return;
+  void _pay(int cents) {
     final store = KolomiStore.of(context);
-    _fillBefore = store.activeGoal?.progress ?? 0;
-    final merchant = _merchant.text.trim().isEmpty ? _category.label : _merchant.text.trim();
-    setState(() => _saved = store.addPurchase(merchant: merchant, category: _category, amountCents: cents));
+    HapticFeedback.mediumImpact();
+    _before = store.activeGoal?.savedCents ?? store.looseChangeCents;
+    final merchant = _merchant.text.trim().isEmpty ? 'Card payment' : _merchant.text.trim();
+    final category = merchant == _preset.merchant ? _preset.category : Category.other;
+    setState(() => _done = store.addPurchase(merchant: merchant, category: category, amountCents: cents));
   }
 
   @override
   Widget build(BuildContext context) {
+    final inset = MediaQuery.viewInsetsOf(context).bottom;
     return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-      child: AnimatedSize(
-        duration: const Duration(milliseconds: 300),
-        child: _saved == null ? _form(context) : _RoundUpMoment(purchase: _saved!, fillBefore: _fillBefore),
+      padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + inset),
+      child: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 320),
+        transitionBuilder: (child, a) => FadeTransition(
+          opacity: a,
+          child: SlideTransition(position: Tween(begin: const Offset(0, 0.04), end: Offset.zero).animate(a), child: child),
+        ),
+        child: _done == null ? _form(context) : _Success(purchase: _done!, before: _before),
       ),
     );
   }
@@ -64,200 +73,234 @@ class _AddPurchaseSheetState extends State<_AddPurchaseSheet> {
   Widget _form(BuildContext context) {
     final store = KolomiStore.of(context);
     final cents = parseAmount(_amount.text);
+    final up = cents == null ? 0 : roundUp(cents, store.multiplier);
     final goal = store.activeGoal;
-
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text('Add a purchase', style: K.display(26)),
-          const SizedBox(height: 4),
-          const Text('Pick one or type your own. Kolomi rounds it up.', style: TextStyle(color: K.muted)),
-          const SizedBox(height: 16),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final p in presets)
-                ChoiceChip(
-                  label: Text('${p.category.emoji} ${p.merchant}'),
-                  selected: _merchant.text == p.merchant,
-                  onSelected: (_) => _pick(p),
-                  selectedColor: K.sun,
-                  backgroundColor: K.paper,
-                  side: const BorderSide(color: K.ink, width: 1.5),
-                  shape: const StadiumBorder(),
-                  showCheckmark: false,
-                  labelStyle: const TextStyle(fontWeight: FontWeight.w700, color: K.ink),
-                ),
-            ],
-          ),
-          const SizedBox(height: 18),
-          TextField(
-            controller: _merchant,
-            onChanged: (_) => setState(() {}),
-            decoration: const InputDecoration(labelText: 'Where', prefixIcon: Icon(Icons.storefront_rounded)),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _amount,
-            onChanged: (_) => setState(() {}),
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            style: K.display(24),
-            decoration: InputDecoration(
-              labelText: 'Amount',
-              prefixText: '\$ ',
-              prefixStyle: K.display(24),
-              errorText: _amount.text.isNotEmpty && cents == null ? 'Type an amount like 4.60' : null,
-            ),
-          ),
-          const SizedBox(height: 16),
-          if (cents != null)
-            KCard(
-              color: K.leaf.withValues(alpha: 0.18),
-              padding: const EdgeInsets.all(14),
-              child: Row(
-                children: [
-                  const Icon(Icons.savings_rounded, color: K.leafDark),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      roundUp(cents, store.multiplier) == 0
-                          ? '${money(cents)} is already a whole dollar, so nothing to round up.'
-                          : '${money(cents)} rounds up to ${money(nextDollar(cents))}. '
-                                '+${money(roundUp(cents, store.multiplier))} goes to ${goal?.name ?? 'your loose change'}'
-                                '${store.multiplier > 1 ? ' (${store.multiplier}x boost)' : ''}.',
-                      style: const TextStyle(fontWeight: FontWeight.w700),
-                    ),
+    return Column(
+      key: const ValueKey('form'),
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Log a payment', style: K.serif(26)),
+        const SizedBox(height: 4),
+        Text('Kolomi rounds it up to the next dollar.', style: K.sans(14, color: K.muted)),
+        const SizedBox(height: 18),
+        Text('RECENT PLACES', style: K.label()),
+        const SizedBox(height: 10),
+        SizedBox(
+          height: 64,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: presets.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 8),
+            itemBuilder: (context, i) {
+              final p = presets[i];
+              final on = p == _preset;
+              return Pressable(
+                onTap: () => _pick(p),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 180),
+                  padding: const EdgeInsets.fromLTRB(8, 8, 14, 8),
+                  decoration: BoxDecoration(
+                    color: on ? K.brandTint : K.surface,
+                    borderRadius: BorderRadius.circular(K.rs + 2),
+                    border: Border.all(color: on ? K.brand : K.line, width: on ? 1.4 : 1),
                   ),
-                ],
+                  child: Row(
+                    children: [
+                      MerchantMark(p.category, size: 34),
+                      const SizedBox(width: 10),
+                      Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(p.merchant, style: K.sans(13, weight: FontWeight.w600)),
+                          Text(money(p.amountCents), style: K.sans(12, color: K.muted)),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+        const SizedBox(height: 16),
+        Row(
+          children: [
+            Expanded(
+              flex: 3,
+              child: TextField(
+                controller: _merchant,
+                style: K.sans(16, weight: FontWeight.w500),
+                decoration: const InputDecoration(labelText: 'Where'),
+                onChanged: (_) => setState(() {}),
               ),
             ),
-          const SizedBox(height: 18),
-          FilledButton(onPressed: cents == null ? null : _pay, child: Text(cents == null ? 'Pay' : 'Pay ${money(cents)}')),
-        ],
-      ),
+            const SizedBox(width: 10),
+            Expanded(
+              flex: 2,
+              child: TextField(
+                controller: _amount,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                style: K.sans(16, weight: FontWeight.w600),
+                decoration: const InputDecoration(labelText: 'Amount', prefixText: '\$ '),
+                onChanged: (_) => setState(() {}),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        AnimatedOpacity(
+          opacity: cents == null ? 0.4 : 1,
+          duration: const Duration(milliseconds: 160),
+          child: Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(color: K.brandDeep, borderRadius: BorderRadius.circular(K.rs + 2)),
+            child: Row(
+              children: [
+                Text(cents == null ? '—' : money(cents), style: K.sans(15, weight: FontWeight.w500, color: Colors.white70)),
+                const Padding(padding: EdgeInsets.symmetric(horizontal: 8), child: Icon(Icons.arrow_forward_rounded, size: 16, color: Colors.white54)),
+                Text(cents == null ? '—' : money(nextDollar(cents)), style: K.sans(15, weight: FontWeight.w600, color: Colors.white)),
+                const Spacer(),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(up == 0 ? 'No change' : '+${money(up)}', style: K.serif(20, color: K.brandGlow)),
+                    Text(
+                      goal == null ? 'to loose change' : 'to ${goal.name}${store.multiplier > 1 ? ' · ${store.multiplier}x' : ''}',
+                      style: K.sans(11.5, color: Colors.white60),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 16),
+        FilledButton(
+          onPressed: cents == null ? null : () => _pay(cents),
+          child: Text(cents == null ? 'Enter an amount' : 'Pay ${money(cents)}'),
+        ),
+      ],
     );
   }
 }
 
-/// The moment from the explainer: the total rolls up, a coin drops, the jar gulps.
-class _RoundUpMoment extends StatefulWidget {
-  const _RoundUpMoment({required this.purchase, required this.fillBefore});
+/// The moment after paying: a coin drops into the jar and the goal ticks up.
+class _Success extends StatelessWidget {
+  const _Success({required this.purchase, required this.before});
   final Purchase purchase;
-  final double fillBefore;
-
-  @override
-  State<_RoundUpMoment> createState() => _RoundUpMomentState();
-}
-
-class _RoundUpMomentState extends State<_RoundUpMoment> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 2200))..forward();
-
-  late final Animation<double> _roll = CurvedAnimation(
-    parent: _c,
-    curve: const Interval(0.0, 0.35, curve: Curves.easeOutCubic),
-  );
-  late final Animation<double> _drop = CurvedAnimation(
-    parent: _c,
-    curve: const Interval(0.35, 0.68, curve: Curves.easeInQuad),
-  );
-  late final Animation<double> _gulp = TweenSequence([
-    TweenSequenceItem(tween: ConstantTween(1.0), weight: 68),
-    TweenSequenceItem(tween: Tween(begin: 1.0, end: 1.14).chain(CurveTween(curve: Curves.easeOut)), weight: 8),
-    TweenSequenceItem(tween: Tween(begin: 1.14, end: 0.94), weight: 8),
-    TweenSequenceItem(tween: Tween(begin: 0.94, end: 1.0).chain(CurveTween(curve: Curves.elasticOut)), weight: 16),
-  ]).animate(_c);
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
+  final int before;
 
   @override
   Widget build(BuildContext context) {
     final store = KolomiStore.of(context);
-    final p = widget.purchase;
-    final goal = p.goalId == null ? null : store.goalById(p.goalId!);
-
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 0, 24, 28),
-      child: AnimatedBuilder(
-        animation: _c,
-        builder: (context, _) {
-          final shown = p.amountCents + (spareChange(p.amountCents) * _roll.value).round();
-          return Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                p.merchant,
-                style: const TextStyle(color: K.muted, fontWeight: FontWeight.w800),
-              ),
-              const SizedBox(height: 6),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(money(p.amountCents), style: K.display(26, color: K.muted)),
-                  const Padding(padding: EdgeInsets.symmetric(horizontal: 10), child: Icon(Icons.arrow_forward_rounded)),
-                  Text(money(shown), style: K.display(40)),
-                ],
-              ),
-              SizedBox(
-                height: 230,
-                child: LayoutBuilder(
-                  builder: (context, box) {
-                    const jarSize = 130.0;
-                    final coinY = -20 + (230 - jarSize * 1.2 + 10) * _drop.value;
-                    return Stack(
-                      clipBehavior: Clip.none,
-                      alignment: Alignment.bottomCenter,
-                      children: [
-                        Transform.scale(
-                          scale: _gulp.value,
-                          alignment: Alignment.bottomCenter,
-                          child: Jar(fill: _c.value > 0.68 ? (goal?.progress ?? 0.3) : widget.fillBefore, size: jarSize),
-                        ),
-                        if (_c.value > 0.3 && _c.value < 0.7)
-                          Positioned(
-                            top: coinY,
-                            left: box.maxWidth / 2 - 17,
-                            child: Transform.rotate(angle: _drop.value * 6, child: const Coin()),
-                          ),
-                      ],
-                    );
-                  },
-                ),
-              ),
-              const SizedBox(height: 16),
-              AnimatedOpacity(
-                opacity: _c.value > 0.7 ? 1 : 0,
-                duration: const Duration(milliseconds: 250),
-                child: Column(
+    final goal = purchase.goalId == null ? null : store.goalById(purchase.goalId!);
+    final target = goal?.targetCents ?? 1;
+    return Column(
+      key: const ValueKey('done'),
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SizedBox(height: 4),
+        Center(child: _CoinDrop(from: goal == null ? 0 : before / target, to: goal?.progress ?? 0)),
+        const SizedBox(height: 18),
+        Center(child: Text('SAVED', style: K.label(color: K.brand))),
+        const SizedBox(height: 4),
+        Center(child: CountUpMoney(purchase.roundUpCents, style: K.serif(44, color: K.brandDeep), duration: const Duration(milliseconds: 900))),
+        const SizedBox(height: 6),
+        Center(
+          child: Text(
+            '${purchase.merchant} ${money(purchase.amountCents)}, rounded to ${money(nextDollar(purchase.amountCents))}',
+            style: K.sans(13.5, color: K.muted),
+          ),
+        ),
+        const SizedBox(height: 20),
+        if (goal != null)
+          Panel(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
                   children: [
-                    Text(
-                      p.roundUpCents == 0 ? 'Whole dollar, nothing to round up' : '+${money(p.roundUpCents)} saved',
-                      style: K.display(28, color: K.leafDark),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      goal == null
-                          ? 'Kept as loose change until you make a goal.'
-                          : 'Into your ${goal.emoji} ${goal.name} jar · ${(goal.progress * 100).round()}% there',
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(fontWeight: FontWeight.w700),
-                    ),
-                    const SizedBox(height: 20),
-                    FilledButton(onPressed: () => Navigator.pop(context), child: const Text('Nice!')),
+                    Icon(goal.iconData, size: 18, color: K.brand),
+                    const SizedBox(width: 8),
+                    Expanded(child: Text(goal.name, style: K.sans(14.5, weight: FontWeight.w600))),
+                    CountUpMoney(goal.savedCents, from: before, style: K.sans(14.5, weight: FontWeight.w600)),
                   ],
                 ),
-              ),
-            ],
-          );
-        },
-      ),
+                const SizedBox(height: 12),
+                Meter(value: goal.progress),
+                const SizedBox(height: 8),
+                Text('${percentOf(goal.savedCents, goal.targetCents)}% of ${money(goal.targetCents, showCents: false)}', style: K.sans(12.5, color: K.muted)),
+              ],
+            ),
+          ),
+        const SizedBox(height: 16),
+        FilledButton(onPressed: () => Navigator.pop(context), child: const Text('Done')),
+      ],
     );
   }
+}
+
+class _CoinDrop extends StatelessWidget {
+  const _CoinDrop({required this.from, required this.to});
+  final double from;
+  final double to;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: 120,
+    height: 140,
+    child: TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 1500),
+      builder: (context, t, _) {
+        final fall = Curves.easeInQuad.transform((t / 0.45).clamp(0, 1));
+        final fill = Curves.easeOutCubic.transform(((t - 0.45) / 0.55).clamp(0, 1));
+        return Stack(
+          alignment: Alignment.topCenter,
+          children: [
+            Positioned(bottom: 0, child: _StaticJar(progress: from + (to - from) * fill)),
+            if (t < 0.5)
+              Positioned(
+                top: -10 + 70 * fall,
+                child: Opacity(
+                  opacity: t < 0.45 ? 1 : 0,
+                  child: Container(
+                    width: 22,
+                    height: 22,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFD9A441),
+                      shape: BoxShape.circle,
+                      border: Border.all(color: const Color(0xFFB07F22), width: 2),
+                    ),
+                  ),
+                ),
+              ),
+            if (t >= 0.45)
+              Positioned(
+                top: 6,
+                child: Opacity(
+                  opacity: (1 - (t - 0.45) / 0.55).clamp(0, 1),
+                  child: Transform.translate(
+                    offset: Offset(0, -16 * fill),
+                    child: Text('+', style: K.serif(22, color: K.brand)),
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
+    ),
+  );
+}
+
+/// The jar without its own fill animation, so the coin drop can drive it.
+class _StaticJar extends StatelessWidget {
+  const _StaticJar({required this.progress});
+  final double progress;
+
+  @override
+  Widget build(BuildContext context) => Jar(progress: progress, size: 110, animate: false);
 }

@@ -12,13 +12,17 @@ One Flutter codebase runs on **iPhone, Android and the web**.
 
 | Screen | What you can do |
 |---|---|
-| Welcome | Three intro slides, then type your name and start the demo |
-| Jar (home) | See the smiling jar fill toward your goal, this week's round-ups and a 7-day chart |
-| Add purchase | Pick or type a purchase; watch $4.60 roll up to $5.00 and a coin drop into the jar |
-| Activity | Every purchase grouped by day, with the spare change it saved |
-| Goals | Create jars with a name, emoji and target; choose which jar gets the round-ups |
-| Goal detail | Lock a jar for 2 weeks to 6 months (no early unlock), or move savings back to spending |
-| Settings | Round-up boost (1x, 2x, 3x), change your name, reset the demo |
+| Welcome | Three short intro pages (round-ups, locked goals, progress), then your name |
+| Home | Total saved with a 30-day line, today's and this month's round-ups, the goal you're saving for, a spending insight and recent payments |
+| Log payment | Pick a recent place or type one; see $4.60 become $5.00, then a coin drops into the jar and the goal ticks up |
+| Activity | 30-day totals, filter by category, every payment grouped by day |
+| Goals | Available vs locked money, the active goal with its jar, locked goals in amber, and new goals with an icon |
+| Goal detail | Jar, key figures, weekly round-ups chart; lock for 2 weeks to 6 months (no early unlock) or move savings to spending |
+| Settings | Round-up boost (1x, 2x, 3x), your name, reset the demo |
+
+## Design
+
+A calm, credible money app rather than a cartoon one: one deep green brand colour on warm paper, amber only for locked money, red only for destructive actions. Fraunces (a serif) for headings and big balances, IBM Plex Sans for everything else, whose figures are all the same width so amounts line up. Cards vary by job: a dark hero balance, compact stat tiles, list rows, a measured jar, charts and a locked-goal card. Motion is small and purposeful: balances count up, lines draw in, jars fill, tiles press in, and tabs cross-fade.
 
 ## How it's built
 
@@ -26,21 +30,22 @@ One Flutter codebase runs on **iPhone, Android and the web**.
 - **State:** one `ChangeNotifier` (`lib/store.dart`) shared with an `InheritedNotifier`, no extra state library
 - **Saving:** `shared_preferences` keeps the demo data on the device as JSON
 - **Money in cents:** every amount is a whole number of cents, so there are no rounding errors (`lib/money.dart`)
-- **Custom drawing:** the jar mascot is a `CustomPainter` with an animated fill (`lib/widgets/jar.dart`)
-- **Animations:** implicit animations for bars and numbers, plus an `AnimationController` with `Interval`s for the coin drop and the padlock snap
-- **Fonts:** Fredoka and Nunito ship inside the app (`assets/google_fonts`, SIL Open Font License)
+- **Custom drawing:** the jar, the savings line and the weekly bars are `CustomPainter`s with animated values (`lib/widgets/`)
+- **Animations:** implicit animations for numbers, meters and charts, staggered reveals, plus an `AnimationController` for the padlock snap
+- **Fonts:** Fraunces and IBM Plex Sans ship inside the app (`assets/google_fonts`, SIL Open Font License)
+- **Demo data:** a seeded month of payments at made-up merchants, so the charts have a real shape
 - **Tests:** unit tests for the round-up maths, and screenshot tests that render every screen
 
 ```
 lib/
   main.dart            app start, theme, phone frame on wide screens
-  theme.dart           brand colours and the rounded card style
+  theme.dart           colours, type and the Panel surface
   models.dart          Goal, Purchase, categories, quick-pick merchants
   money.dart           round-up maths and dollar formatting
   store.dart           app state + saving
-  demo_data.dart       a believable first week of spending
-  widgets/             jar mascot, progress bar, cards, chart
-  screens/             onboarding, home, activity, goals, goal detail, settings, add-purchase sheet
+  demo_data.dart       a believable month of spending
+  widgets/             jar, charts, payment rows, motion helpers
+  screens/             onboarding, home, activity, goals, goal detail, settings, log-payment sheet
 ```
 
 ## Run it

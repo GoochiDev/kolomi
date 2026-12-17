@@ -7,7 +7,7 @@ import 'goals.dart';
 import 'home.dart';
 import 'settings.dart';
 
-/// The four main tabs, plus the "Add purchase" button on Jar and Activity.
+/// The four main tabs, with a soft cross-fade between them, and "Log payment" on Home and Activity.
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key});
 
@@ -20,48 +20,45 @@ class _HomeShellState extends State<HomeShell> {
 
   void goTo(int tab) => setState(() => _tab = tab);
 
+  Widget _page() => switch (_tab) {
+    0 => HomeScreen(onSeeAll: () => goTo(1), onSeeGoals: () => goTo(2)),
+    1 => const ActivityScreen(),
+    2 => const GoalsScreen(),
+    _ => const SettingsScreen(),
+  };
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: IndexedStack(
-        index: _tab,
-        children: [
-          HomeScreen(onSeeAll: () => goTo(1), onSeeGoals: () => goTo(2)),
-          const ActivityScreen(),
-          const GoalsScreen(),
-          const SettingsScreen(),
-        ],
+      body: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 240),
+        switchInCurve: Curves.easeOut,
+        switchOutCurve: Curves.easeIn,
+        child: KeyedSubtree(key: ValueKey(_tab), child: _page()),
       ),
       floatingActionButton: _tab > 1
           ? null
           : FloatingActionButton.extended(
               onPressed: () => showAddPurchase(context),
-              backgroundColor: K.leaf,
+              backgroundColor: K.brand,
               foregroundColor: Colors.white,
-              shape: const StadiumBorder(side: BorderSide(color: K.ink, width: 2.5)),
-              icon: const Icon(Icons.add_rounded, size: 28),
-              label: const Text('Add purchase', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+              elevation: 1,
+              highlightElevation: 3,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              icon: const Icon(Icons.add_rounded, size: 22),
+              label: Text('Log payment', style: K.sans(15, weight: FontWeight.w600, color: Colors.white)),
             ),
-      bottomNavigationBar: Container(
-        decoration: const BoxDecoration(
-          color: K.paper,
-          border: Border(top: BorderSide(color: K.ink, width: 2)),
-        ),
+      bottomNavigationBar: DecoratedBox(
+        decoration: const BoxDecoration(border: Border(top: BorderSide(color: K.line))),
         child: NavigationBar(
-          backgroundColor: K.paper,
-          indicatorColor: K.sun,
           selectedIndex: _tab,
           onDestinationSelected: goTo,
           labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
           destinations: const [
-            NavigationDestination(icon: Icon(Icons.savings_outlined), selectedIcon: Icon(Icons.savings_rounded), label: 'Jar'),
-            NavigationDestination(
-              icon: Icon(Icons.receipt_long_outlined),
-              selectedIcon: Icon(Icons.receipt_long_rounded),
-              label: 'Activity',
-            ),
-            NavigationDestination(icon: Icon(Icons.flag_outlined), selectedIcon: Icon(Icons.flag_rounded), label: 'Goals'),
-            NavigationDestination(icon: Icon(Icons.tune_outlined), selectedIcon: Icon(Icons.tune_rounded), label: 'Settings'),
+            NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home_rounded), label: 'Home'),
+            NavigationDestination(icon: Icon(Icons.receipt_long_outlined), selectedIcon: Icon(Icons.receipt_long_rounded), label: 'Activity'),
+            NavigationDestination(icon: Icon(Icons.track_changes_outlined), selectedIcon: Icon(Icons.track_changes_rounded), label: 'Goals'),
+            NavigationDestination(icon: Icon(Icons.settings_outlined), selectedIcon: Icon(Icons.settings_rounded), label: 'Settings'),
           ],
         ),
       ),

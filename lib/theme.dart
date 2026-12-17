@@ -1,122 +1,147 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoPageTransitionsBuilder;
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:material_ui/material_ui.dart';
 
-/// Kolomi brand colours, the same ones used in the explainer video.
+/// Kolomi's design tokens. One brand colour (a deep bank green), warm neutrals,
+/// and a single amber used only for locked money.
 class K {
-  static const leaf = Color(0xFF1FA56B); // Kolomi green
-  static const leafDark = Color(0xFF16804F);
-  static const sun = Color(0xFFFFC93C); // warm yellow
-  static const coral = Color(0xFFF2785C);
-  static const ink = Color(0xFF1B1B1F);
-  static const cream = Color(0xFFFFF6E8);
-  static const paper = Color(0xFFFFFDF8);
-  static const muted = Color(0xFF6E6A63);
-  static const line = Color(0xFFEADFCB);
+  static const brand = Color(0xFF0B5D44);
+  static const brandDeep = Color(0xFF07402F);
+  static const brandInk = Color(0xFF052C20);
+  static const brandTint = Color(0xFFE3EFE9);
+  static const brandGlow = Color(0xFF7FD3AE); // only on dark green surfaces
 
-  static const radius = 24.0;
+  static const ink = Color(0xFF121714);
+  static const ink2 = Color(0xFF3A413D);
+  static const muted = Color(0xFF6B726E);
+  static const faint = Color(0xFF9AA19D);
+  static const line = Color(0xFFE4E1D8);
+  static const paper = Color(0xFFF5F3EE);
+  static const surface = Color(0xFFFFFFFF);
 
-  /// Phones draw emoji with their own system font; this name only helps where none is set.
-  static const emojiFallback = ['Noto Color Emoji'];
+  static const amber = Color(0xFF9A5B00);
+  static const amberTint = Color(0xFFF8EDD9);
+  static const red = Color(0xFFB3261E);
 
-  static TextStyle display(double size, {Color color = ink, FontWeight weight = FontWeight.w700}) =>
-      GoogleFonts.fredoka(fontSize: size, fontWeight: weight, color: color, height: 1.1).copyWith(fontFamilyFallback: emojiFallback);
+  static const r = 18.0; // large surfaces
+  static const rs = 12.0; // small tiles and rows
+
+  /// Headings and the big balance: Fraunces, a serif with some warmth.
+  static TextStyle serif(double size, {FontWeight weight = FontWeight.w500, Color color = ink, double? height}) =>
+      GoogleFonts.fraunces(fontSize: size, fontWeight: weight, color: color, height: height ?? 1.1, letterSpacing: -0.4);
+
+  /// Everything else: IBM Plex Sans, whose digits are all the same width, so money lines up.
+  static TextStyle sans(double size, {FontWeight weight = FontWeight.w400, Color color = ink, double? height, double spacing = 0}) =>
+      GoogleFonts.ibmPlexSans(fontSize: size, fontWeight: weight, color: color, height: height, letterSpacing: spacing);
+
+  /// Small uppercase labels above numbers.
+  static TextStyle label({Color color = muted}) => sans(11, weight: FontWeight.w600, color: color, spacing: 0.9);
 }
 
 ThemeData kolomiTheme() {
-  final base = ThemeData(
-    useMaterial3: true,
-    colorScheme: ColorScheme.fromSeed(
-      seedColor: K.leaf,
-      primary: K.leaf,
-      secondary: K.sun,
-      tertiary: K.coral,
-      surface: K.cream,
-      onSurface: K.ink,
-    ),
-    scaffoldBackgroundColor: K.cream,
+  final base = ThemeData(useMaterial3: true, brightness: Brightness.light);
+  final text = GoogleFonts.ibmPlexSansTextTheme(base.textTheme).apply(bodyColor: K.ink, displayColor: K.ink);
+  const transitions = PageTransitionsTheme(
+    builders: {
+      TargetPlatform.android: FadeForwardsPageTransitionsBuilder(),
+      TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+      TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
+      TargetPlatform.linux: FadeForwardsPageTransitionsBuilder(),
+      TargetPlatform.windows: FadeForwardsPageTransitionsBuilder(),
+    },
   );
-  final text = GoogleFonts.nunitoTextTheme(base.textTheme)
-      .apply(bodyColor: K.ink, displayColor: K.ink, fontFamilyFallback: K.emojiFallback);
   return base.copyWith(
+    scaffoldBackgroundColor: K.paper,
+    colorScheme: ColorScheme.fromSeed(seedColor: K.brand, primary: K.brand, onPrimary: Colors.white, surface: K.surface, onSurface: K.ink, error: K.red),
     textTheme: text,
+    pageTransitionsTheme: transitions,
     appBarTheme: AppBarTheme(
-      backgroundColor: K.cream,
+      backgroundColor: K.paper,
+      surfaceTintColor: Colors.transparent,
       foregroundColor: K.ink,
       elevation: 0,
       scrolledUnderElevation: 0,
       centerTitle: false,
-      titleTextStyle: K.display(24),
+      systemOverlayStyle: SystemUiOverlayStyle.dark,
+      titleTextStyle: K.serif(22),
     ),
+    dividerTheme: const DividerThemeData(color: K.line, thickness: 1, space: 1),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
-        backgroundColor: K.leaf,
+        backgroundColor: K.brand,
         foregroundColor: Colors.white,
-        minimumSize: const Size.fromHeight(56),
-        shape: const StadiumBorder(),
-        textStyle: GoogleFonts.nunito(fontSize: 17, fontWeight: FontWeight.w800),
+        disabledBackgroundColor: K.line,
+        minimumSize: const Size.fromHeight(54),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(K.rs)),
+        textStyle: K.sans(16, weight: FontWeight.w600),
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
         foregroundColor: K.ink,
-        minimumSize: const Size.fromHeight(56),
-        shape: const StadiumBorder(),
-        side: const BorderSide(color: K.ink, width: 2),
-        textStyle: GoogleFonts.nunito(fontSize: 17, fontWeight: FontWeight.w800),
+        minimumSize: const Size.fromHeight(50),
+        side: const BorderSide(color: K.line, width: 1.2),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(K.rs)),
+        textStyle: K.sans(15, weight: FontWeight.w600),
       ),
     ),
+    textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(foregroundColor: K.brand, textStyle: K.sans(14, weight: FontWeight.w600))),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: K.paper,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(18),
-        borderSide: const BorderSide(color: K.line, width: 2),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(18),
-        borderSide: const BorderSide(color: K.line, width: 2),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(18),
-        borderSide: const BorderSide(color: K.leaf, width: 2.5),
-      ),
+      fillColor: K.surface,
+      labelStyle: K.sans(14, color: K.muted),
+      hintStyle: K.sans(15, color: K.faint),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(K.rs), borderSide: const BorderSide(color: K.line)),
+      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(K.rs), borderSide: const BorderSide(color: K.line)),
+      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(K.rs), borderSide: const BorderSide(color: K.brand, width: 1.6)),
     ),
     bottomSheetTheme: const BottomSheetThemeData(
-      backgroundColor: K.cream,
+      backgroundColor: K.paper,
+      surfaceTintColor: Colors.transparent,
       showDragHandle: true,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(32))),
+      dragHandleColor: K.line,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+    ),
+    dialogTheme: DialogThemeData(
+      backgroundColor: K.surface,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(K.r)),
+      titleTextStyle: K.serif(22),
     ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
       backgroundColor: K.ink,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      contentTextStyle: K.sans(14, color: Colors.white, weight: FontWeight.w500),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(K.rs)),
+    ),
+    navigationBarTheme: NavigationBarThemeData(
+      backgroundColor: K.surface,
+      surfaceTintColor: Colors.transparent,
+      indicatorColor: K.brandTint,
+      height: 68,
+      labelTextStyle: WidgetStateProperty.resolveWith(
+        (s) => K.sans(11.5, weight: s.contains(WidgetState.selected) ? FontWeight.w600 : FontWeight.w500, color: s.contains(WidgetState.selected) ? K.ink : K.muted),
+      ),
+      iconTheme: WidgetStateProperty.resolveWith((s) => IconThemeData(color: s.contains(WidgetState.selected) ? K.brand : K.muted, size: 23)),
     ),
   );
 }
 
-/// A soft, rounded card with the thick outline from the explainer's flat style.
-class KCard extends StatelessWidget {
-  const KCard({super.key, required this.child, this.color = K.paper, this.padding = const EdgeInsets.all(20), this.onTap});
+/// A flat white surface with a hairline border. Most of the app's blocks sit on this.
+class Panel extends StatelessWidget {
+  const Panel({super.key, required this.child, this.padding = const EdgeInsets.all(16), this.radius = K.r, this.color = K.surface, this.border = true});
   final Widget child;
-  final Color color;
   final EdgeInsets padding;
-  final VoidCallback? onTap;
+  final double radius;
+  final Color color;
+  final bool border;
 
   @override
-  Widget build(BuildContext context) {
-    final card = Container(
-      padding: padding,
-      decoration: BoxDecoration(
-        // Soft tints are blended onto paper so the drop shadow never shows through.
-        color: Color.alphaBlend(color, K.paper),
-        borderRadius: BorderRadius.circular(K.radius),
-        border: Border.all(color: K.ink, width: 2),
-        boxShadow: const [BoxShadow(color: K.ink, offset: Offset(0, 4))],
-      ),
-      child: child,
-    );
-    if (onTap == null) return card;
-    return GestureDetector(onTap: onTap, behavior: HitTestBehavior.opaque, child: card);
-  }
+  Widget build(BuildContext context) => Container(
+    padding: padding,
+    decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(radius), border: border ? Border.all(color: K.line) : null),
+    child: child,
+  );
 }

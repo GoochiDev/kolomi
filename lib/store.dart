@@ -10,7 +10,7 @@ import 'money.dart';
 /// Holds everything the app shows and saves it on the device.
 /// Screens read it with `KolomiStore.of(context)` and rebuild when it changes.
 class KolomiStore extends ChangeNotifier {
-  static const _storageKey = 'kolomi_state_v1';
+  static const _storageKey = 'kolomi_state_v2';
 
   bool loaded = false;
   bool onboarded = false;
@@ -54,6 +54,59 @@ class KolomiStore extends ChangeNotifier {
     ];
   }
 
+  int get todayRoundUpCents {
+    final now = DateTime.now();
+    final start = DateTime(now.year, now.month, now.day);
+    return purchases.where((p) => !p.date.isBefore(start)).fold(0, (s, p) => s + p.roundUpCents);
+  }
+
+  List<Purchase> get last30 {
+    final since = DateTime.now().subtract(const Duration(days: 30));
+    return purchases.where((p) => p.date.isAfter(since)).toList();
+  }
+
+  int get monthRoundUpCents => last30.fold(0, (s, p) => s + p.roundUpCents);
+
+  /// Total saved at the end of each of the last [days] days, oldest first.
+  List<int> savingsSeries([int days = 30]) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    return [
+      for (var i = days - 1; i >= 0; i--)
+        () {
+          final end = today.subtract(Duration(days: i - 1));
+          final later = purchases.where((p) => !p.date.isBefore(end)).fold(0, (s, p) => s + p.roundUpCents);
+          return totalSavedCents - later;
+        }(),
+    ];
+  }
+
+  /// Round-ups into one goal for each of the last [weeks] weeks, oldest first.
+  List<int> weeklyIntoGoal(String goalId, [int weeks = 5]) {
+    final now = DateTime.now();
+    return [
+      for (var i = weeks - 1; i >= 0; i--)
+        () {
+          final end = now.subtract(Duration(days: 7 * i));
+          final start = end.subtract(const Duration(days: 7));
+          return purchases
+              .where((p) => p.goalId == goalId && p.date.isAfter(start) && !p.date.isAfter(end))
+              .fold(0, (s, p) => s + p.roundUpCents);
+        }(),
+    ];
+  }
+
+  /// Where the most spare change came from in the last 30 days.
+  (Category, int)? get topCategory {
+    final totals = <Category, int>{};
+    for (final p in last30) {
+      totals[p.category] = (totals[p.category] ?? 0) + p.roundUpCents;
+    }
+    if (totals.isEmpty) return null;
+    final best = totals.entries.reduce((a, b) => a.value >= b.value ? a : b);
+    return (best.key, best.value);
+  }
+
   // ---------- changing ----------
 
   /// Records a purchase and drops its round-up into the active jar.
@@ -78,11 +131,11 @@ class KolomiStore extends ChangeNotifier {
     return purchase;
   }
 
-  Goal createGoal({required String name, required String emoji, required int targetCents}) {
+  Goal createGoal({required String name, required String icon, required int targetCents}) {
     final goal = Goal(
       id: 'g-${DateTime.now().microsecondsSinceEpoch}',
       name: name,
-      emoji: emoji,
+      icon: icon,
       targetCents: targetCents,
       savedCents: looseChangeCents,
       createdAt: DateTime.now(),

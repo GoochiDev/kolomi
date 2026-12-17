@@ -1,5 +1,5 @@
-Nunito: Copyright 2014 The Nunito Project Authors (https://github.com/googlefonts/nunito)
-Fredoka: Copyright 2016 The Fredoka Project Authors (https://github.com/hafontia/Fredoka)
+Fraunces: Copyright 2020 The Fraunces Project Authors (https://github.com/undercasetype/Fraunces)
+IBM Plex Sans: Copyright © 2017 IBM Corp. with Reserved Font Name "Plex"
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:

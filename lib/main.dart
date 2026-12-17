@@ -36,7 +36,7 @@ class KolomiApp extends StatelessWidget {
         value: SystemUiOverlayStyle.dark,
         child: !store.loaded
             ? const Scaffold(
-                body: Center(child: CircularProgressIndicator(color: K.leaf)),
+                body: Center(child: CircularProgressIndicator(color: K.brand, strokeWidth: 2.4)),
               )
             : store.onboarded
             ? const HomeShell()
@@ -54,22 +54,26 @@ class _PhoneFrame extends StatelessWidget {
   Widget build(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
     if (size.width < 600) return child;
-    final height = (size.height - 48).clamp(560.0, 900.0);
+    final height = (size.height - 48).clamp(560.0, 880.0);
     return ColoredBox(
-      color: K.leaf,
+      color: K.brandInk,
       child: Center(
         child: Container(
-          width: 410,
+          width: 404,
           height: height,
+          padding: const EdgeInsets.all(7),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(44),
-            border: Border.all(color: K.ink, width: 10),
-            boxShadow: const [BoxShadow(color: K.leafDark, blurRadius: 0, offset: Offset(12, 14))],
+            color: const Color(0xFF0E1311),
+            borderRadius: BorderRadius.circular(48),
+            border: Border.all(color: const Color(0xFF2A332F)),
+            boxShadow: const [BoxShadow(color: Color(0x66000000), blurRadius: 60, offset: Offset(0, 30))],
           ),
-          clipBehavior: Clip.antiAlias,
-          child: MediaQuery(
-            data: MediaQuery.of(context).copyWith(size: Size(390, height - 20)),
-            child: child,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(41),
+            child: MediaQuery(
+              data: MediaQuery.of(context).copyWith(size: Size(390, height - 14)),
+              child: child,
+            ),
           ),
         ),
       ),
